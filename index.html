@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#04060f" />
+  <title>Neon Drift — arcade</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="hud-block">
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="score">0</span>
+        </div>
+        <div class="stat small">
+          <span class="label">MEILLEUR</span>
+          <span id="best">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="wave">VAGUE 1</div>
+        <div id="combo" class="combo" hidden>x2</div>
+      </div>
+
+      <div class="hud-block right">
+        <span class="label">INTÉGRITÉ</span>
+        <div class="lives" id="lives"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="menu">
+      <p class="kicker">ARCADE · 1 JOUEUR</p>
+      <h1 class="title">NEON<span>DRIFT</span></h1>
+      <p class="tagline">Survis aux vagues. Enchaîne les tirs. Ne laisse rien passer.</p>
+      <button class="btn" id="playBtn">JOUER</button>
+      <ul class="controls">
+        <li><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> ou <kbd>ZQSD</kbd> / <kbd>WASD</kbd> — déplacer</li>
+        <li><kbd>Souris</kbd> — pilote automatique du vaisseau</li>
+        <li><kbd>Espace</kbd> ou <kbd>clic</kbd> — tirer</li>
+        <li><kbd>P</kbd> / <kbd>Échap</kbd> — pause</li>
+      </ul>
+      <p class="best-line">Meilleur score : <strong id="menuBest">0</strong></p>
+    </div>
+
+    <div class="overlay" id="gameover" hidden>
+      <h2 class="title small">GAME OVER</h2>
+      <p class="record" id="record" hidden>NOUVEAU RECORD</p>
+      <div class="final-score" id="finalScore">0</div>
+      <p class="final-sub" id="finalSub">Vague 1 · 0 détruits</p>
+      <button class="btn" id="retryBtn">REJOUER</button>
+    </div>
+
+    <div class="overlay" id="paused" hidden>
+      <h2 class="title small">PAUSE</h2>
+      <button class="btn" id="resumeBtn">REPRENDRE</button>
+      <p class="hint"><kbd>P</kbd> ou <kbd>Échap</kbd> pour reprendre</p>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
