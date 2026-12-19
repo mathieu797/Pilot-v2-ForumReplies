@@ -6,6 +6,7 @@ import { Audio } from './audio.js';
 import { SKINS, getSkin } from './skins.js';
 import { loadProfile, saveProfile } from './store.js';
 import { PowerUp, POWERUPS } from './powerups.js';
+import { Boss } from './boss.js';
 
 const BEST_KEY = 'neondrift.best';
 const WAVE_TIME = 18;
@@ -108,6 +109,8 @@ export class Game {
     this.bullets = [];
     this.ebullets = [];
     this.enemies = [];
+    this.boss = null;
+    this.bossCount = 0;
     this.powerups = [];
     this.particles = [];
     this.texts = [];
@@ -293,7 +296,11 @@ export class Game {
   addCoins(n) {
     this.profile.coins += n;
     saveProfile(this.profile);
-    this.ui.coins.textContent = this.profile.coins;
+    const el = this.ui.coins;
+    el.textContent = this.profile.coins;
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
   }
 
   /* ---------------- boucle ---------------- */
@@ -322,13 +329,19 @@ export class Game {
 
     this.elapsed += dt;
 
-    this.waveTimer += dt;
-    if (this.waveTimer >= WAVE_TIME) {
-      this.waveTimer = 0;
-      this.wave += 1;
-      this.showBanner(`VAGUE ${this.wave}`);
-      this.audio.wave();
-      this.syncHud();
+    if (!this.boss) {
+      this.waveTimer += dt;
+      if (this.waveTimer >= WAVE_TIME) {
+        this.waveTimer = 0;
+        this.wave += 1;
+        this.syncHud();
+        if (this.wave % 5 === 0) {
+          this.spawnBoss();
+        } else {
+          this.showBanner(`VAGUE ${this.wave}`);
+          this.audio.wave();
+        }
+      }
     }
 
     if (this.comboTimer > 0) {
@@ -343,11 +356,13 @@ export class Game {
     this.syncEffects();
     if (this.input.firing && this.player.fireCd <= 0) this.shoot();
 
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0) {
-      this.spawnEnemy();
-      const base = Math.max(0.3, 0.95 - this.wave * 0.07);
-      this.spawnTimer = base * rand(0.75, 1.25);
+    if (!this.boss) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this.spawnEnemy();
+        const base = Math.max(0.3, 0.95 - this.wave * 0.07);
+        this.spawnTimer = base * rand(0.75, 1.25);
+      }
     }
 
     for (const b of this.bullets) b.update(dt);
@@ -364,7 +379,11 @@ export class Game {
     for (const pu of this.powerups) pu.update(dt);
     this.powerups = this.powerups.filter((pu) => !pu.dead && pu.y < this.h + 40);
 
+    if (this.boss) this.boss.update(dt, this.player, this);
+
     this.collide();
+
+    if (this.boss && this.boss.dead) this.boss = null;
   }
 
   shoot() {
@@ -396,6 +415,47 @@ export class Game {
     else this.enemies.push(new Rock(this.w, this.wave));
   }
 
+  spawnBoss() {
+    this.boss = new Boss(this.w, Math.floor(this.wave / 5));
+    this.showBanner('BOSS');
+    this.audio.wave();
+    this.syncHud();
+  }
+
+  bossFire(boss, player) {
+    const base = Math.atan2(player.y - boss.y, player.x - boss.x);
+    if (boss.phase % 2 === 1) {
+      for (let i = -1; i <= 1; i += 1) {
+        const a = base + i * 0.26;
+        this.ebullets.push(new EnemyBullet(boss.x, boss.y + boss.r * 0.4, Math.cos(a) * 230, Math.sin(a) * 230));
+      }
+    } else {
+      const n = 8;
+      for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * TAU + boss.t;
+        this.ebullets.push(new EnemyBullet(boss.x, boss.y, Math.cos(a) * 175, Math.sin(a) * 175));
+      }
+    }
+    this.audio.enemyShoot();
+  }
+
+  onBossKill(boss) {
+    this.bossCount += 1;
+    const reward = 500 + (boss.index - 1) * 250;
+    this.score += reward;
+    this.addCoins(25 + (boss.index - 1) * 10);
+    this.explode(boss.x, boss.y, boss.color, 70, 2.2);
+    this.texts.push(new FloatingText(boss.x, boss.y - 40, `+${reward}`, '#ffb3c6', 22));
+    this.shake = 1;
+    this.flash = 1;
+    this.audio.explode();
+    this.showBanner('BOSS VAINCU');
+    this.spawnPowerUp(boss.x - 34, boss.y, 'shield');
+    this.spawnPowerUp(boss.x + 34, boss.y, 'multi');
+    this.waveTimer = 0;
+    this.syncHud();
+  }
+
   spawnPowerUp(x, y, type) {
     this.powerups.push(new PowerUp(x, y, type));
   }
@@ -413,6 +473,35 @@ export class Game {
 
   collide() {
     const p = this.player;
+    const boss = this.boss;
+
+    if (boss && !boss.dead) {
+      for (const b of this.bullets) {
+        if (b.life <= 0) continue;
+        const rr = boss.r * 0.92 + b.r;
+        const dx = b.x - boss.x;
+        const dy = b.y - boss.y;
+        if (dx * dx + dy * dy <= rr * rr) {
+          b.life = 0;
+          boss.hp -= b.dmg;
+          boss.hurt = 0.08;
+          this.burst(b.x, b.y, boss.color, 4, 0.5);
+          if (boss.hp <= 0) {
+            boss.dead = true;
+            this.onBossKill(boss);
+            break;
+          }
+          this.audio.hit();
+        }
+      }
+
+      if (!boss.dead) {
+        const rr = boss.r * 0.8 + p.r;
+        const dx = boss.x - p.x;
+        const dy = boss.y - p.y;
+        if (dx * dx + dy * dy <= rr * rr) this.hitPlayer();
+      }
+    }
 
     for (const b of this.bullets) {
       if (b.life <= 0) continue;
@@ -622,6 +711,7 @@ export class Game {
     }
 
     for (const s of this.stars) s.draw(ctx);
+    if (this.boss) this.boss.draw(ctx);
     for (const e of this.enemies) e.draw(ctx);
     for (const pu of this.powerups) pu.draw(ctx);
     for (const b of this.bullets) b.draw(ctx);
@@ -635,6 +725,25 @@ export class Game {
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255,60,90,${(this.flash * 0.32).toFixed(3)})`;
       ctx.fillRect(0, 0, this.w, this.h);
+    }
+
+    if (this.boss) {
+      const bw = Math.min(420, this.w * 0.62);
+      const bx = (this.w - bw) / 2;
+      const by = 62;
+      const ratio = Math.max(0, this.boss.hp / this.boss.maxHp);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(bx, by, bw, 8);
+      ctx.fillStyle = '#ff5a7a';
+      ctx.shadowColor = '#ff5a7a';
+      ctx.shadowBlur = 14;
+      ctx.fillRect(bx, by, bw * ratio, 8);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,180,200,0.85)';
+      ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BOSS', this.w / 2, by - 7);
+      ctx.textAlign = 'left';
     }
 
     if (this.banner.life > 0) {

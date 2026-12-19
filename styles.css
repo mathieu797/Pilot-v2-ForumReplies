@@ -67,7 +67,20 @@ canvas {
 }
 
 .stat.small #best { font-size: 13px; color: rgba(200, 230, 255, .55); }
-.stat.small #coins { font-size: 13px; font-weight: 700; color: var(--amber); }
+.stat.small #coins {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--amber);
+  display: inline-block;
+}
+
+#coins.bump { animation: coinpop .35s ease-out; }
+
+@keyframes coinpop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.5); color: #fff3c4; }
+  100% { transform: scale(1); }
+}
 
 .hud-center {
   display: flex;
