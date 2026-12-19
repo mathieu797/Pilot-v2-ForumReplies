@@ -45,11 +45,26 @@ export class Player {
     this.invuln = 0;
     this.tilt = 0;
     this.thrust = 0;
+    this.invincible = 0;
+    this.multi = 0;
+    this.hull = '#0b2a33';
+    this.glow = '#7ff3ff';
+    this.cockpit = '#bff8ff';
+    this.trail = '140,245,255';
+  }
+
+  setSkin(skin) {
+    this.hull = skin.hull;
+    this.glow = skin.glow;
+    this.cockpit = skin.cockpit;
+    this.trail = skin.trail;
   }
 
   update(dt, input, w, h) {
     if (this.fireCd > 0) this.fireCd -= dt;
     if (this.invuln > 0) this.invuln -= dt;
+    if (this.invincible > 0) this.invincible -= dt;
+    if (this.multi > 0) this.multi -= dt;
 
     const pad = 24;
 
@@ -84,6 +99,22 @@ export class Player {
   }
 
   draw(ctx, t) {
+    if (this.invincible > 0) {
+      const pulse = 0.75 + Math.sin(t * 0.012) * 0.25;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.globalAlpha = 0.3 + pulse * 0.4;
+      ctx.strokeStyle = this.glow;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = this.glow;
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24 + pulse * 4, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
     const blink = this.invuln > 0 && Math.floor(this.invuln * 14) % 2 === 0;
 
     ctx.save();
@@ -93,8 +124,8 @@ export class Player {
 
     const flame = 9 + Math.sin(t * 0.02) * 3 + this.thrust * 9;
     const grad = ctx.createLinearGradient(0, 9, 0, 9 + flame);
-    grad.addColorStop(0, 'rgba(140,245,255,0.95)');
-    grad.addColorStop(1, 'rgba(140,245,255,0)');
+    grad.addColorStop(0, `rgba(${this.trail},0.95)`);
+    grad.addColorStop(1, `rgba(${this.trail},0)`);
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(-5, 9);
@@ -103,10 +134,10 @@ export class Player {
     ctx.closePath();
     ctx.fill();
 
-    ctx.shadowColor = '#5ef2ff';
+    ctx.shadowColor = this.glow;
     ctx.shadowBlur = 18;
-    ctx.fillStyle = '#0b2a33';
-    ctx.strokeStyle = '#7ff3ff';
+    ctx.fillStyle = this.hull;
+    ctx.strokeStyle = this.glow;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, -18);
@@ -120,7 +151,7 @@ export class Player {
     ctx.stroke();
 
     ctx.shadowBlur = 10;
-    ctx.fillStyle = '#bff8ff';
+    ctx.fillStyle = this.cockpit;
     ctx.beginPath();
     ctx.ellipse(0, -4, 3, 5, 0, 0, TAU);
     ctx.fill();
@@ -132,11 +163,11 @@ export class Player {
 /* ---------------- projectiles ---------------- */
 
 export class Bullet {
-  constructor(x, y) {
+  constructor(x, y, vx = 0, vy = -960) {
     this.x = x;
     this.y = y;
-    this.vx = 0;
-    this.vy = -960;
+    this.vx = vx;
+    this.vy = vy;
     this.r = 3.5;
     this.dmg = 1;
     this.life = 2;
@@ -149,12 +180,15 @@ export class Bullet {
   }
 
   draw(ctx) {
+    const angle = Math.atan2(this.vy, this.vx) + Math.PI / 2;
     ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(angle);
     ctx.shadowColor = '#8ef7ff';
     ctx.shadowBlur = 12;
     ctx.fillStyle = '#dffcff';
     ctx.beginPath();
-    ctx.ellipse(this.x, this.y, 2.6, 8, 0, 0, TAU);
+    ctx.ellipse(0, 0, 2.6, 8, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
   }

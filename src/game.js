@@ -3,6 +3,9 @@ import {
 } from './entities.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
+import { SKINS, getSkin } from './skins.js';
+import { loadProfile, saveProfile } from './store.js';
+import { PowerUp, POWERUPS } from './powerups.js';
 
 const BEST_KEY = 'neondrift.best';
 const WAVE_TIME = 18;
@@ -13,14 +16,17 @@ export class Game {
     this.ctx = canvas.getContext('2d');
     this.input = new Input(canvas);
     this.audio = new Audio();
+    this.profile = loadProfile();
 
     this.ui = {
       hud: document.getElementById('hud'),
       score: document.getElementById('score'),
       best: document.getElementById('best'),
+      coins: document.getElementById('coins'),
       wave: document.getElementById('wave'),
       combo: document.getElementById('combo'),
       lives: document.getElementById('lives'),
+      effects: document.getElementById('effects'),
       menu: document.getElementById('menu'),
       menuBest: document.getElementById('menuBest'),
       gameover: document.getElementById('gameover'),
@@ -28,10 +34,15 @@ export class Game {
       finalSub: document.getElementById('finalSub'),
       record: document.getElementById('record'),
       paused: document.getElementById('paused'),
+      shop: document.getElementById('shop'),
+      shopCoins: document.getElementById('shopCoins'),
+      shopMsg: document.getElementById('shopMsg'),
+      skins: document.getElementById('skins'),
     };
 
     this.best = Number(localStorage.getItem(BEST_KEY) || 0) || 0;
     this.state = 'menu';
+    this.shopReturn = 'menu';
     this.dpr = 1;
     this.w = 900;
     this.h = 600;
@@ -39,6 +50,7 @@ export class Game {
     this.banner = { text: '', life: 0 };
     this.shake = 0;
     this.flash = 0;
+    this.effectsHtml = '';
 
     this.resize();
     this.reset();
@@ -47,6 +59,14 @@ export class Game {
     document.getElementById('playBtn').addEventListener('click', () => this.start());
     document.getElementById('retryBtn').addEventListener('click', () => this.start());
     document.getElementById('resumeBtn').addEventListener('click', () => this.togglePause());
+    document.getElementById('shopBtn').addEventListener('click', () => this.openShop());
+    document.getElementById('shopBtn2').addEventListener('click', () => this.openShop());
+    document.getElementById('shopClose').addEventListener('click', () => this.closeShop());
+    this.ui.skins.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-skin]');
+      if (card) this.chooseSkin(card.dataset.skin);
+    });
+
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'playing') this.togglePause();
@@ -84,9 +104,11 @@ export class Game {
 
   reset() {
     this.player = new Player(this.w / 2, this.h - 90);
+    this.player.setSkin(getSkin(this.profile.skin));
     this.bullets = [];
     this.ebullets = [];
     this.enemies = [];
+    this.powerups = [];
     this.particles = [];
     this.texts = [];
     this.score = 0;
@@ -102,6 +124,8 @@ export class Game {
     this.shake = 0;
     this.flash = 0;
     this.banner = { text: '', life: 0 };
+    this.effectsHtml = '';
+    if (this.ui.effects) this.ui.effects.innerHTML = '';
   }
 
   start() {
@@ -111,6 +135,7 @@ export class Game {
     this.ui.menu.hidden = true;
     this.ui.gameover.hidden = true;
     this.ui.paused.hidden = true;
+    this.ui.shop.hidden = true;
     this.ui.hud.hidden = false;
     this.ui.record.hidden = true;
     this.syncHud();
@@ -119,6 +144,10 @@ export class Game {
   }
 
   togglePause() {
+    if (this.state === 'shop') {
+      this.closeShop();
+      return;
+    }
     if (this.state === 'playing') {
       this.state = 'paused';
       this.ui.paused.hidden = false;
@@ -135,6 +164,8 @@ export class Game {
     this.ui.finalScore.textContent = this.score;
     this.ui.finalSub.textContent = `Vague ${this.wave} · ${this.kills} détruit${this.kills > 1 ? 's' : ''}`;
     this.ui.gameover.hidden = false;
+    this.ui.effects.innerHTML = '';
+    this.effectsHtml = '';
 
     if (this.score > this.best) {
       this.best = this.score;
@@ -153,6 +184,7 @@ export class Game {
   syncHud() {
     this.ui.score.textContent = this.score;
     this.ui.best.textContent = Math.max(this.best, this.score);
+    this.ui.coins.textContent = this.profile.coins;
     this.ui.wave.textContent = `VAGUE ${this.wave}`;
 
     if (this.lives !== this.lastLives) {
@@ -168,8 +200,100 @@ export class Game {
     }
   }
 
+  syncEffects() {
+    const p = this.player;
+    const list = [];
+    if (p.invincible > 0) list.push(`<span class="effect">INVINCIBLE ${Math.ceil(p.invincible)}s</span>`);
+    if (p.multi > 0) list.push(`<span class="effect multi">TRIPLE TIR ${Math.ceil(p.multi)}s</span>`);
+    const html = list.join('');
+    if (html !== this.effectsHtml) {
+      this.effectsHtml = html;
+      this.ui.effects.innerHTML = html;
+    }
+  }
+
   showBanner(text) {
     this.banner = { text, life: 1.7 };
+  }
+
+  /* ---------------- boutique ---------------- */
+
+  openShop() {
+    this.shopReturn = this.state === 'over' ? 'over' : 'menu';
+    this.state = 'shop';
+    this.ui.menu.hidden = true;
+    this.ui.gameover.hidden = true;
+    this.ui.shop.hidden = false;
+    this.ui.shopMsg.textContent = '';
+    this.buildShop();
+  }
+
+  closeShop() {
+    this.ui.shop.hidden = true;
+    if (this.shopReturn === 'over') {
+      this.ui.gameover.hidden = false;
+      this.state = 'over';
+    } else {
+      this.ui.menu.hidden = false;
+      this.state = 'menu';
+    }
+    this.updateMenu();
+  }
+
+  buildShop() {
+    const coins = this.profile.coins;
+    this.ui.shopCoins.textContent = coins;
+    this.ui.skins.innerHTML = SKINS.map((skin) => {
+      const owned = this.profile.owned.includes(skin.id);
+      const equipped = this.profile.skin === skin.id;
+      let state = `${skin.price} pièces`;
+      let cls = coins >= skin.price ? '' : ' is-locked';
+      if (equipped) {
+        state = 'Équipé';
+        cls = ' is-equipped';
+      } else if (owned) {
+        state = 'Équiper';
+        cls = ' is-owned';
+      }
+      return `<button class="skin-card${cls}" data-skin="${skin.id}">
+        <span class="swatch" style="--glow:${skin.glow}"></span>
+        <span class="skin-name">${skin.name}</span>
+        <span class="skin-state">${state}</span>
+      </button>`;
+    }).join('');
+  }
+
+  chooseSkin(id) {
+    const skin = getSkin(id);
+    if (!this.profile.owned.includes(id)) {
+      if (this.profile.coins < skin.price) {
+        const missing = skin.price - this.profile.coins;
+        this.ui.shopMsg.textContent = `Il manque ${missing} pièce${missing > 1 ? 's' : ''} pour « ${skin.name} ».`;
+        this.audio.hit();
+        return;
+      }
+      this.profile.coins -= skin.price;
+      this.profile.owned.push(id);
+      this.ui.shopMsg.textContent = `« ${skin.name} » débloqué et équipé !`;
+      this.audio.wave();
+    } else {
+      this.ui.shopMsg.textContent = `« ${skin.name} » équipé.`;
+    }
+    this.equip(id);
+  }
+
+  equip(id) {
+    this.profile.skin = id;
+    saveProfile(this.profile);
+    this.player.setSkin(getSkin(id));
+    this.buildShop();
+    this.syncHud();
+  }
+
+  addCoins(n) {
+    this.profile.coins += n;
+    saveProfile(this.profile);
+    this.ui.coins.textContent = this.profile.coins;
   }
 
   /* ---------------- boucle ---------------- */
@@ -216,6 +340,7 @@ export class Game {
     }
 
     this.player.update(dt, this.input, this.w, this.h);
+    this.syncEffects();
     if (this.input.firing && this.player.fireCd <= 0) this.shoot();
 
     this.spawnTimer -= dt;
@@ -236,12 +361,19 @@ export class Game {
     for (const e of this.enemies) e.update(dt, this.player, this);
     this.enemies = this.enemies.filter((e) => !e.dead && e.y < this.h + 140);
 
+    for (const pu of this.powerups) pu.update(dt);
+    this.powerups = this.powerups.filter((pu) => !pu.dead && pu.y < this.h + 40);
+
     this.collide();
   }
 
   shoot() {
     const p = this.player;
-    if (this.wave >= 4) {
+    if (p.multi > 0) {
+      this.bullets.push(new Bullet(p.x, p.y - 16, -270, -900));
+      this.bullets.push(new Bullet(p.x, p.y - 18, 0, -980));
+      this.bullets.push(new Bullet(p.x, p.y - 16, 270, -900));
+    } else if (this.wave >= 4) {
       this.bullets.push(new Bullet(p.x - 7, p.y - 16));
       this.bullets.push(new Bullet(p.x + 7, p.y - 16));
     } else {
@@ -262,6 +394,10 @@ export class Game {
     const hunterChance = this.wave >= 3 ? Math.min(0.45, 0.1 + this.wave * 0.04) : 0;
     if (Math.random() < hunterChance) this.enemies.push(new Hunter(this.w, this.wave));
     else this.enemies.push(new Rock(this.w, this.wave));
+  }
+
+  spawnPowerUp(x, y, type) {
+    this.powerups.push(new PowerUp(x, y, type));
   }
 
   enemyShoot(enemy, player) {
@@ -301,6 +437,14 @@ export class Game {
       }
     }
 
+    for (const pu of this.powerups) {
+      if (pu.dead) continue;
+      const rr = pu.r + p.r;
+      const dx = pu.x - p.x;
+      const dy = pu.y - p.y;
+      if (dx * dx + dy * dy <= rr * rr) this.collect(pu);
+    }
+
     for (const b of this.ebullets) {
       if (b.life <= 0) continue;
       const rr = p.r + b.r;
@@ -319,6 +463,14 @@ export class Game {
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
+        if (p.invincible > 0) {
+          e.hp -= 3;
+          if (e.hp <= 0) {
+            e.dead = true;
+            this.onKill(e);
+          }
+          continue;
+        }
         e.hp -= 2;
         if (e.hp <= 0) {
           e.dead = true;
@@ -330,6 +482,32 @@ export class Game {
     }
   }
 
+  collect(pu) {
+    pu.dead = true;
+    const def = POWERUPS[pu.type];
+
+    this.addCoins(3);
+    if (pu.type === 'shield') this.player.invincible = def.duration;
+    else if (pu.type === 'multi') this.player.multi = def.duration;
+    else this.detonate();
+
+    this.showBanner(def.label);
+    this.texts.push(new FloatingText(pu.x, pu.y - 12, '+3', '#ffd166', 13));
+    this.audio.wave();
+    this.syncHud();
+  }
+
+  detonate() {
+    const targets = this.enemies.filter((e) => !e.dead);
+    for (const e of targets) {
+      e.dead = true;
+      this.onKill(e);
+    }
+    this.flash = 1;
+    this.shake = 1;
+    this.audio.explode();
+  }
+
   onKill(e) {
     this.kills += 1;
     if (this.comboTimer > 0) this.combo = Math.min(5, this.combo + 1);
@@ -338,18 +516,26 @@ export class Game {
 
     const gained = Math.round(e.value * this.combo);
     this.score += gained;
+    this.addCoins(e.kind === 'hunter' ? 2 : 1);
 
     const color = e.kind === 'hunter' ? '#ffb3c6' : '#c9b8ff';
     this.explode(e.x, e.y, e.color, e.kind === 'hunter' ? 26 : 18, e.kind === 'hunter' ? 1.3 : 1);
     this.texts.push(new FloatingText(e.x, e.y - e.r, `+${gained}`, color, 15));
     this.shake = Math.min(1, this.shake + (e.kind === 'hunter' ? 0.5 : 0.32));
     this.audio.explode();
+
+    if (Math.random() < 0.17) {
+      const roll = Math.random();
+      const type = roll < 0.42 ? 'shield' : roll < 0.8 ? 'multi' : 'bomb';
+      this.spawnPowerUp(e.x, e.y, type);
+    }
+
     this.syncHud();
   }
 
   hitPlayer() {
     const p = this.player;
-    if (p.invuln > 0 || this.state !== 'playing') return;
+    if (p.invuln > 0 || p.invincible > 0 || this.state !== 'playing') return;
 
     this.lives -= 1;
     p.invuln = 1.8;
@@ -418,7 +604,6 @@ export class Game {
       ctx.translate((Math.random() - 0.5) * this.shake * 14, (Math.random() - 0.5) * this.shake * 14);
     }
 
-    // grille en défilement
     const gs = 84;
     ctx.strokeStyle = 'rgba(120,190,255,0.055)';
     ctx.lineWidth = 1;
@@ -438,6 +623,7 @@ export class Game {
 
     for (const s of this.stars) s.draw(ctx);
     for (const e of this.enemies) e.draw(ctx);
+    for (const pu of this.powerups) pu.draw(ctx);
     for (const b of this.bullets) b.draw(ctx);
     for (const b of this.ebullets) b.draw(ctx);
     if (this.state !== 'over') this.player.draw(ctx, t);

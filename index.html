@@ -21,6 +21,10 @@
           <span class="label">MEILLEUR</span>
           <span id="best">0</span>
         </div>
+        <div class="stat small coins">
+          <span class="label">PIÈCES</span>
+          <span id="coins">0</span>
+        </div>
       </div>
 
       <div class="hud-center">
@@ -34,11 +38,16 @@
       </div>
     </div>
 
+    <div class="effects" id="effects"></div>
+
     <div class="overlay" id="menu">
       <p class="kicker">ARCADE · 1 JOUEUR</p>
       <h1 class="title">NEON<span>DRIFT</span></h1>
-      <p class="tagline">Survis aux vagues. Enchaîne les tirs. Ne laisse rien passer.</p>
-      <button class="btn" id="playBtn">JOUER</button>
+      <p class="tagline">Survis aux vagues. Ramasse les bonus. Dépense tes pièces.</p>
+      <div class="menu-actions">
+        <button class="btn" id="playBtn">JOUER</button>
+        <button class="btn ghost" id="shopBtn">BOUTIQUE</button>
+      </div>
       <ul class="controls">
         <li><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> ou <kbd>ZQSD</kbd> / <kbd>WASD</kbd> — déplacer</li>
         <li><kbd>Souris</kbd> — pilote automatique du vaisseau</li>
@@ -53,13 +62,28 @@
       <p class="record" id="record" hidden>NOUVEAU RECORD</p>
       <div class="final-score" id="finalScore">0</div>
       <p class="final-sub" id="finalSub">Vague 1 · 0 détruits</p>
-      <button class="btn" id="retryBtn">REJOUER</button>
+      <div class="menu-actions">
+        <button class="btn" id="retryBtn">REJOUER</button>
+        <button class="btn ghost" id="shopBtn2">BOUTIQUE</button>
+      </div>
     </div>
 
     <div class="overlay" id="paused" hidden>
       <h2 class="title small">PAUSE</h2>
       <button class="btn" id="resumeBtn">REPRENDRE</button>
       <p class="hint"><kbd>P</kbd> ou <kbd>Échap</kbd> pour reprendre</p>
+    </div>
+
+    <div class="overlay" id="shop" hidden>
+      <h2 class="title small">BOUTIQUE</h2>
+      <div class="wallet">
+        <span class="label">PIÈCES</span>
+        <strong id="shopCoins">0</strong>
+      </div>
+      <p class="shop-hint">Chaque ennemi détruit rapporte des pièces. Les bonus aussi.</p>
+      <div class="skins" id="skins"></div>
+      <p class="shop-msg" id="shopMsg"></p>
+      <button class="btn" id="shopClose">RETOUR</button>
     </div>
   </div>
 
