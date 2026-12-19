@@ -1,3 +1,5 @@
+import { SHIP_SHAPES } from './ships.js';
+
 export const TAU = Math.PI * 2;
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -47,6 +49,7 @@ export class Player {
     this.thrust = 0;
     this.invincible = 0;
     this.multi = 0;
+    this.skinId = 'spectre';
     this.hull = '#0b2a33';
     this.glow = '#7ff3ff';
     this.cockpit = '#bff8ff';
@@ -54,6 +57,7 @@ export class Player {
   }
 
   setSkin(skin) {
+    this.skinId = skin.id;
     this.hull = skin.hull;
     this.glow = skin.glow;
     this.cockpit = skin.cockpit;
@@ -139,22 +143,7 @@ export class Player {
     ctx.fillStyle = this.hull;
     ctx.strokeStyle = this.glow;
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(11, 8);
-    ctx.lineTo(4, 5);
-    ctx.lineTo(0, 11);
-    ctx.lineTo(-4, 5);
-    ctx.lineTo(-11, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = this.cockpit;
-    ctx.beginPath();
-    ctx.ellipse(0, -4, 3, 5, 0, 0, TAU);
-    ctx.fill();
+    (SHIP_SHAPES[this.skinId] || SHIP_SHAPES.spectre)(ctx, this, t);
     ctx.restore();
     ctx.globalAlpha = 1;
   }
@@ -163,14 +152,17 @@ export class Player {
 /* ---------------- projectiles ---------------- */
 
 export class Bullet {
-  constructor(x, y, vx = 0, vy = -960) {
+  constructor(x, y, vx = 0, vy = -960, opts = {}) {
     this.x = x;
     this.y = y;
     this.vx = vx;
     this.vy = vy;
-    this.r = 3.5;
-    this.dmg = 1;
-    this.life = 2;
+    this.r = opts.r !== undefined ? opts.r : 3.5;
+    this.dmg = opts.dmg !== undefined ? opts.dmg : 1;
+    this.life = opts.life !== undefined ? opts.life : 2;
+    this.color = opts.color || '#8ef7ff';
+    this.len = opts.len !== undefined ? opts.len : 8;
+    this.wid = opts.wid !== undefined ? opts.wid : 2.6;
   }
 
   update(dt) {
@@ -184,11 +176,11 @@ export class Bullet {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(angle);
-    ctx.shadowColor = '#8ef7ff';
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = '#dffcff';
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = this.color;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 2.6, 8, 0, 0, TAU);
+    ctx.ellipse(0, 0, this.wid, this.len, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
   }

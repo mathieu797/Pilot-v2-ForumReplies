@@ -359,6 +359,14 @@ kbd {
   text-transform: uppercase;
 }
 
+.skin-wa {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  color: var(--glow, var(--violet));
+  opacity: .85;
+}
+
 .skin-state { font-size: 11px; letter-spacing: .1em; color: rgba(150, 200, 255, .65); }
 .skin-card.is-equipped .skin-state { color: var(--cyan); }
 

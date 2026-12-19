@@ -7,6 +7,7 @@ import { SKINS, getSkin } from './skins.js';
 import { loadProfile, saveProfile } from './store.js';
 import { PowerUp, POWERUPS } from './powerups.js';
 import { Boss } from './boss.js';
+import { getWeapon } from './weapons.js';
 
 const BEST_KEY = 'neondrift.best';
 const WAVE_TIME = 18;
@@ -258,9 +259,10 @@ export class Game {
         state = 'Équiper';
         cls = ' is-owned';
       }
-      return `<button class="skin-card${cls}" data-skin="${skin.id}">
-        <span class="swatch" style="--glow:${skin.glow}"></span>
+      return `<button class="skin-card${cls}" data-skin="${skin.id}" style="--glow:${skin.glow}">
+        <span class="swatch"></span>
         <span class="skin-name">${skin.name}</span>
+        <span class="skin-wa">${getWeapon(skin.id).label}</span>
         <span class="skin-state">${state}</span>
       </button>`;
     }).join('');
@@ -388,24 +390,31 @@ export class Game {
 
   shoot() {
     const p = this.player;
+    const w = getWeapon(this.profile.skin);
+    const fire = (dx, a) => {
+      this.bullets.push(new Bullet(
+        p.x + dx,
+        p.y - 16,
+        Math.sin(a) * w.speed,
+        -Math.cos(a) * w.speed,
+        { ...w.bullet, color: w.color },
+      ));
+    };
+
+    for (const s of w.shots(this.wave)) fire(s.dx, s.a);
     if (p.multi > 0) {
-      this.bullets.push(new Bullet(p.x, p.y - 16, -270, -900));
-      this.bullets.push(new Bullet(p.x, p.y - 18, 0, -980));
-      this.bullets.push(new Bullet(p.x, p.y - 16, 270, -900));
-    } else if (this.wave >= 4) {
-      this.bullets.push(new Bullet(p.x - 7, p.y - 16));
-      this.bullets.push(new Bullet(p.x + 7, p.y - 16));
-    } else {
-      this.bullets.push(new Bullet(p.x, p.y - 18));
+      fire(0, -0.36);
+      fire(0, 0.36);
     }
-    p.fireCd = 0.13;
+
+    p.fireCd = w.fireCd;
     this.audio.shoot();
     this.particles.push(new Particle(p.x, p.y - 18, {
       angle: -Math.PI / 2 + rand(-0.5, 0.5),
       speed: rand(60, 140),
       life: 0.16,
       size: 2.4,
-      color: '#8ef7ff',
+      color: w.color,
     }));
   }
 
@@ -443,15 +452,14 @@ export class Game {
     this.bossCount += 1;
     const reward = 500 + (boss.index - 1) * 250;
     this.score += reward;
-    this.addCoins(25 + (boss.index - 1) * 10);
+    this.addCoins(15 + (boss.index - 1) * 5);
     this.explode(boss.x, boss.y, boss.color, 70, 2.2);
     this.texts.push(new FloatingText(boss.x, boss.y - 40, `+${reward}`, '#ffb3c6', 22));
     this.shake = 1;
     this.flash = 1;
     this.audio.explode();
     this.showBanner('BOSS VAINCU');
-    this.spawnPowerUp(boss.x - 34, boss.y, 'shield');
-    this.spawnPowerUp(boss.x + 34, boss.y, 'multi');
+    this.spawnPowerUp(boss.x, boss.y, Math.random() < 0.5 ? 'shield' : 'multi');
     this.waveTimer = 0;
     this.syncHud();
   }
@@ -575,13 +583,11 @@ export class Game {
     pu.dead = true;
     const def = POWERUPS[pu.type];
 
-    this.addCoins(3);
     if (pu.type === 'shield') this.player.invincible = def.duration;
     else if (pu.type === 'multi') this.player.multi = def.duration;
     else this.detonate();
 
     this.showBanner(def.label);
-    this.texts.push(new FloatingText(pu.x, pu.y - 12, '+3', '#ffd166', 13));
     this.audio.wave();
     this.syncHud();
   }
@@ -605,7 +611,10 @@ export class Game {
 
     const gained = Math.round(e.value * this.combo);
     this.score += gained;
-    this.addCoins(e.kind === 'hunter' ? 2 : 1);
+    if (e.kind === 'hunter') {
+      this.addCoins(1);
+      this.texts.push(new FloatingText(e.x, e.y - e.r - 16, '+1', '#ffd166', 12));
+    }
 
     const color = e.kind === 'hunter' ? '#ffb3c6' : '#c9b8ff';
     this.explode(e.x, e.y, e.color, e.kind === 'hunter' ? 26 : 18, e.kind === 'hunter' ? 1.3 : 1);
@@ -613,7 +622,7 @@ export class Game {
     this.shake = Math.min(1, this.shake + (e.kind === 'hunter' ? 0.5 : 0.32));
     this.audio.explode();
 
-    if (Math.random() < 0.17) {
+    if (Math.random() < 0.06) {
       const roll = Math.random();
       const type = roll < 0.42 ? 'shield' : roll < 0.8 ? 'multi' : 'bomb';
       this.spawnPowerUp(e.x, e.y, type);
